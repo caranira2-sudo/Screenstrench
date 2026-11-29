@@ -1,22 +1,31 @@
-#include <GLES3/gl3.h>
+#include <EGL/egl.h>
+#include <android/native_window.h>
 #include <pl/Mod.hpp>
+#include <pl/Config.hpp>
 #include <dlfcn.h>
+#include "mod/Config.h"
 
-// Сила растяга: 1.30f (аналог 4:3)
-constexpr float STRETCH_FACTOR = 1.30f;
+namespace {
+    bool g_enabled = true;
+    float g_stretchFactor = 1.35f;
 
-using GlossHookFn = void (*)(void* sym_addr, void* new_func, void** old_func);
-void (*orig_glViewport)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
+    EGLBoolean (*orig_eglQuerySurface)(EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint* value) = nullptr;
+    int32_t (*orig_ANativeWindow_getWidth)(ANativeWindow* window) = nullptr;
 
-void hook_glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
-    if (width > 500 && height > 300 && orig_glViewport) {
-        GLsizei stretchedWidth = static_cast<GLsizei>(width / STRETCH_FACTOR);
-        GLint offsetX = (width - stretchedWidth) / 2;
-        orig_glViewport(x + offsetX, y, stretchedWidth, height);
-        return;
+    EGLBoolean hook_eglQuerySurface(EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint* value) {
+        EGLBoolean res = orig_eglQuerySurface(dpy, surface, attribute, value);
+        if (g_enabled && g_stretchFactor > 1.0f && res == EGL_TRUE && attribute == EGL_WIDTH && value && *value > 500) {
+            *value = static_cast<EGLint>(*value / g_stretchFactor);
+        }
+        return res;
     }
-    if (orig_glViewport) {
-        orig_glViewport(x, y, width, height);
+
+    int32_t hook_ANativeWindow_getWidth(ANativeWindow* window) {
+        int32_t w = orig_ANativeWindow_getWidth(window);
+        if (g_enabled && g_stretchFactor > 1.0f && w > 500) {
+            return static_cast<int32_t>(w / g_stretchFactor);
+        }
+        return w;
     }
 }
 
@@ -30,26 +39,47 @@ public:
     }
 
     bool load() {
+        auto& self = ll::mod::NativeMod::current();
+        pl::config::ConfigFile<clange_me::ModConfig> cfgFile(self.getConfigDir() / "config.json");
+        cfgFile.load();
+        g_enabled = cfgFile.get().enabled;
+        g_stretchFactor = static_cast<float>(cfgFile.get().stretchFactor);
         return true;
     }
 
     bool enable() {
-        void* glesHandle = dlopen("libGLESv2.so", RTLD_NOW);
-        if (!glesHandle) return false;
+        if (!g_enabled) return true;
 
-        void* glViewportAddr = dlsym(glesHandle, "glViewport");
-        if (!glViewportAddr) return false;
-
-        // Находим функцию GlossHook напрямую из уже загруженного preloader-android
-        auto glossHook = reinterpret_cast<GlossHookFn>(dlsym(RTLD_DEFAULT, "GlossHook"));
+        auto glossHook = reinterpret_cast<void (*)(void*, void*, void**)>(
+            dlsym(RTLD_DEFAULT, "GlossHook")
+        );
         if (!glossHook) return false;
 
-        glossHook(
-            glViewportAddr,
-            reinterpret_cast<void*>(hook_glViewport),
-            reinterpret_cast<void**>(&orig_glViewport)
-        );
-        return orig_glViewport != nullptr;
+        void* androidHandle = dlopen("libandroid.so", RTLD_NOW);
+        if (androidHandle) {
+            void* getWidthAddr = dlsym(androidHandle, "ANativeWindow_getWidth");
+            if (getWidthAddr) {
+                glossHook(
+                    getWidthAddr,
+                    reinterpret_cast<void*>(hook_ANativeWindow_getWidth),
+                    reinterpret_cast<void**>(&orig_ANativeWindow_getWidth)
+                );
+            }
+        }
+
+        void* eglHandle = dlopen("libEGL.so", RTLD_NOW);
+        if (eglHandle) {
+            void* querySurfaceAddr = dlsym(eglHandle, "eglQuerySurface");
+            if (querySurfaceAddr) {
+                glossHook(
+                    querySurfaceAddr,
+                    reinterpret_cast<void*>(hook_eglQuerySurface),
+                    reinterpret_cast<void**>(&orig_eglQuerySurface)
+                );
+            }
+        }
+
+        return orig_ANativeWindow_getWidth != nullptr || orig_eglQuerySurface != nullptr;
     }
 
     bool disable() {
