@@ -2,17 +2,10 @@
 #include <pl/Mod.hpp>
 #include <dlfcn.h>
 
-#if __has_include(<Gloss.h>)
-#include <Gloss.h>
-#elif __has_include(<pl/Gloss.h>)
-#include <pl/Gloss.h>
-#elif __has_include(<pl/Hook.h>)
-#include <pl/Hook.h>
-#endif
-
 // Сила растяга: 1.30f (аналог 4:3)
 constexpr float STRETCH_FACTOR = 1.30f;
 
+using GlossHookFn = void (*)(void* sym_addr, void* new_func, void** old_func);
 void (*orig_glViewport)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
 
 void hook_glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
@@ -47,7 +40,11 @@ public:
         void* glViewportAddr = dlsym(glesHandle, "glViewport");
         if (!glViewportAddr) return false;
 
-        GlossHook(
+        // Находим функцию GlossHook напрямую из уже загруженного preloader-android
+        auto glossHook = reinterpret_cast<GlossHookFn>(dlsym(RTLD_DEFAULT, "GlossHook"));
+        if (!glossHook) return false;
+
+        glossHook(
             glViewportAddr,
             reinterpret_cast<void*>(hook_glViewport),
             reinterpret_cast<void**>(&orig_glViewport)
