@@ -1,7 +1,14 @@
 #include <GLES3/gl3.h>
 #include <pl/Mod.hpp>
-#include <pl/Gloss.h>
 #include <dlfcn.h>
+
+#if __has_include(<Gloss.h>)
+#include <Gloss.h>
+#elif __has_include(<pl/Gloss.h>)
+#include <pl/Gloss.h>
+#elif __has_include(<pl/Hook.h>)
+#include <pl/Hook.h>
+#endif
 
 // Сила растяга: 1.30f (аналог 4:3)
 constexpr float STRETCH_FACTOR = 1.30f;
