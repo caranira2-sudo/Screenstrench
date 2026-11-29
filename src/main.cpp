@@ -1,9 +1,9 @@
 #include <EGL/egl.h>
 #include <android/native_window.h>
 #include <pl/Mod.hpp>
-#include <pl/Config.hpp>
+#include <nlohmann/json.hpp>
+#include <fstream>
 #include <dlfcn.h>
-#include "mod/Config.h"
 
 namespace {
     bool g_enabled = true;
@@ -39,11 +39,19 @@ public:
     }
 
     bool load() {
-        auto& self = ll::mod::NativeMod::current();
-        pl::config::ConfigFile<clange_me::ModConfig> cfgFile(self.getConfigDir() / "config.json");
-        cfgFile.load();
-        g_enabled = cfgFile.get().enabled;
-        g_stretchFactor = static_cast<float>(cfgFile.get().stretchFactor);
+        auto& self = *ll::mod::NativeMod::current();
+        std::ifstream f(self.getConfigDir() / "config.json");
+        if (f.is_open()) {
+            auto j = nlohmann::json::parse(f, nullptr, false);
+            if (!j.is_discarded()) {
+                if (j.contains("enabled") && j["enabled"].is_boolean()) {
+                    g_enabled = j["enabled"].get<bool>();
+                }
+                if (j.contains("stretchFactor") && j["stretchFactor"].is_number()) {
+                    g_stretchFactor = j["stretchFactor"].get<float>();
+                }
+            }
+        }
         return true;
     }
 
