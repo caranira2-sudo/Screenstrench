@@ -118,8 +118,6 @@ endif()
 
 add_library(${MOD_LIBRARY_NAME} SHARED
     src/main.cpp
-    src/mod/Config.cpp
-    src/mod/MyMod.cpp
 )
 
 set_target_properties(${MOD_LIBRARY_NAME} PROPERTIES
@@ -145,6 +143,7 @@ target_link_options(${MOD_LIBRARY_NAME}
 find_library(log-lib log REQUIRED)
 target_link_libraries(${MOD_LIBRARY_NAME} PRIVATE
     ${log-lib}
+    GLESv3
     nlohmann_json::nlohmann_json
     Boost::pfr
     magic_enum::magic_enum
