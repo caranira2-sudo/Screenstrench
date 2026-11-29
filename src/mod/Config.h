@@ -9,5 +9,3 @@ struct ModConfig {
     bool enabled = true;
     double stretchFactor = 1.35;
 };
-
-} // namespace clange_me
