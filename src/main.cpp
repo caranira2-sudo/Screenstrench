@@ -1,6 +1,6 @@
 #include <GLES3/gl3.h>
 #include <pl/Mod.hpp>
-#include <pl/Hook.h>
+#include <pl/Gloss.h>
 #include <dlfcn.h>
 
 // Сила растяга: 1.30f (аналог 4:3)
@@ -40,11 +40,12 @@ public:
         void* glViewportAddr = dlsym(glesHandle, "glViewport");
         if (!glViewportAddr) return false;
 
-        return pl::hook::install(
+        GlossHook(
             glViewportAddr,
             reinterpret_cast<void*>(hook_glViewport),
             reinterpret_cast<void**>(&orig_glViewport)
         );
+        return orig_glViewport != nullptr;
     }
 
     bool disable() {
