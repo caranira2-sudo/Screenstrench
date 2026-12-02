@@ -1,16 +1,19 @@
 #include "mod/MyMod.h"
 #include <atomic>
 #include <system_error>
-
-// Подключи реальные заголовки событий из LeviLamina client API
-// #include <ll/api/event/EventBus.h>
-// #include <ll/api/event/client/RenderEvent.h>   // проверь точное имя в своей версии
-// #include <ll/api/event/client/UIRenderEvent.h>
+#include <pl/Mod.hpp>
+#include <pl/memory/Hook.hpp>
+#include <pl/memory/Signature.hpp>
 
 namespace screenstrench {
 
+// Переменные для доступа из хука
 std::atomic<bool> gEnabled{true};
 std::atomic<float> gStretchFactor{1.35f};
+
+// Указатель на оригинальную функцию (пока пустой)
+using RenderLevelFn = void(*)(void* _this, void* screenContext);
+RenderLevelFn originalRenderLevel = nullptr;
 
 ScreenStrenchMod& ScreenStrenchMod::instance() {
     static ScreenStrenchMod instance;
@@ -18,7 +21,8 @@ ScreenStrenchMod& ScreenStrenchMod::instance() {
 }
 
 ScreenStrenchMod::ScreenStrenchMod()
-    : mSelf(*ll::mod::NativeMod::current()) {}
+    : mSelf(*ll::mod::NativeMod::current()) {
+}
 
 bool ScreenStrenchMod::load() {
     auto& self = getSelf();
@@ -36,10 +40,11 @@ bool ScreenStrenchMod::load() {
         self.getLogger().warn("Could not load configuration");
         return false;
     }
+    
     mConfig = mConfigFile->value();
 
-    if (mConfig.stretchFactor < 1.0 || mConfig.stretchFactor > 3.0) {
-        mConfig.stretchFactor = 1.35;
+    if (mConfig.stretchFactor < 1.0f || mConfig.stretchFactor > 3.0f) {
+        mConfig.stretchFactor = 1.35f;
     }
 
     gEnabled.store(mConfig.enabled);
@@ -52,20 +57,11 @@ bool ScreenStrenchMod::load() {
 bool ScreenStrenchMod::enable() {
     getSelf().getLogger().info("ScreenStrench enabled");
 
-    // ЗДЕСЬ должна быть подписка на событие 3D-рендера.
-    // Точный код зависит от твоей версии LeviLamina.
-    // Примерная логика (псевдокод):
-    //
-    // ll::event::EventBus::getInstance().emplaceListener<ll::event::RenderEvent>(
-    //     [](ll::event::RenderEvent& event) {
-    //         if (!gEnabled.load()) return;
-    //         auto& ctx = event.getScreenContext(); // проверить метод
-    //         // изменить матрицу проекции ctx...
-    //     }
-    // );
-    //
-    // НЕ подписывайся на UIRenderEvent для изменения матрицы,
-    // иначе растянется HUD.
+    // ЗДЕСЬ БУДЕТ ЛОГИКА ХУКА
+    // Пока мы просто пишем лог, так как нужно найти сигнатуру (байтовый паттерн)
+    // функции рендера в libminecraftpe.so для версии 1.26.52
+    
+    getSelf().getLogger().info("Hook logic will be here");
 
     return true;
 }
