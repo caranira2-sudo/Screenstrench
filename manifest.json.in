@@ -1,8 +1,8 @@
 {
-  "type": "preload-native",
   "name": "ScreenStretch",
-  "author": "твое имя",
+  "entry": "libScreenStretch.so",
   "version": "1.0.0",
-  "entry": "libscreenstretch.so",
-  "minecraft_versions": ["26.52"]
+  "type": "native",
+  "author": "Custom",
+  "description": "3D-only Screen Stretch (Bredix style) for MCPE 26.52"
 }
